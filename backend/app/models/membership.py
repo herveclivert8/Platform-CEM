@@ -14,11 +14,15 @@ Super Admin) les confirme. Chaque cotisation confirmée prolonge l'accès d'un m
 
 import enum
 from datetime import date, datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import Date, DateTime, Enum, ForeignKey, Numeric, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+
+if TYPE_CHECKING:
+    from app.models.branch import Branch
 
 
 class MembershipPaymentKind(str, enum.Enum):
@@ -39,11 +43,33 @@ class MembershipPaymentStatus(str, enum.Enum):
     REJECTED = "REJECTED"
 
 
-# Montants SIMULÉS, fixés par le serveur (le membre ne choisit que la devise).
-MEMBERSHIP_FEES: dict[MembershipPaymentKind, dict[str, int]] = {
+FEE_CURRENCIES = ("MGA", "EUR", "USD")
+
+# Tarifs d'une nouvelle antenne (et d'un membre sans antenne). Chaque antenne a ensuite les siens,
+# fixés par son admin ou le Super Admin (colonnes Branch.registration_fee_* / monthly_fee_*) :
+# le membre ne choisit que la devise. Doit rester en phase avec les server_default de Branch.
+DEFAULT_MEMBERSHIP_FEES: dict[MembershipPaymentKind, dict[str, float]] = {
     MembershipPaymentKind.REGISTRATION: {"MGA": 50_000, "EUR": 10, "USD": 12},
     MembershipPaymentKind.MONTHLY: {"MGA": 10_000, "EUR": 2, "USD": 3},
 }
+
+
+def fee_field(kind: MembershipPaymentKind, currency: str) -> str:
+    """Colonne de Branch qui porte ce tarif, ex. registration_fee_mga."""
+    return f"{kind.value.lower()}_fee_{currency.lower()}"
+
+
+FEE_FIELDS = frozenset(fee_field(kind, currency) for kind in MembershipPaymentKind for currency in FEE_CURRENCIES)
+
+
+def membership_fees(branch: "Branch | None") -> dict[MembershipPaymentKind, dict[str, float]]:
+    """Tarifs d'adhésion d'une antenne, par type de paiement puis par devise."""
+    if branch is None:
+        return {kind: dict(amounts) for kind, amounts in DEFAULT_MEMBERSHIP_FEES.items()}
+    return {
+        kind: {currency: float(getattr(branch, fee_field(kind, currency))) for currency in FEE_CURRENCIES}
+        for kind in MembershipPaymentKind
+    }
 
 
 def _enum(e: type[enum.Enum], name: str) -> Enum:

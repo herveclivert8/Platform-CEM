@@ -37,10 +37,10 @@ from app.core.rate_limit import rate_limit
 from app.core.security import verify_password
 from app.models import Branch, Donation, MembershipPayment, Project, ProjectComment, ProjectImage, UploadedFile, User
 from app.models.membership import (
-    MEMBERSHIP_FEES,
     MembershipPaymentKind as KindModel,
     MembershipPaymentMethod as MethodModel,
     MembershipPaymentStatus as PaymentStatusModel,
+    membership_fees,
 )
 from app.models.project import ProjectPhase, ProjectReviewStatus
 from app.models.settings import AssociationSettings
@@ -238,13 +238,25 @@ async def _ensure_reference_is_new(db: AsyncSession, operator: str, reference: s
 # ============================================
 
 
+async def _fee(db: AsyncSession, branch_id: int | None, kind: KindModel, currency: str) -> float:
+    """Tarif en vigueur dans l'antenne du membre (tarifs par défaut s'il n'a pas d'antenne)."""
+    branch = await db.get(Branch, branch_id) if branch_id is not None else None
+    return membership_fees(branch)[kind][currency]
+
+
 @router.get("/fees", response_model=MembershipFees)
-async def get_fees():
-    """Frais d'inscription et cotisation mensuelle, par devise (montants simulés). Accessible: Public."""
-    return MembershipFees(
-        registration=MEMBERSHIP_FEES[KindModel.REGISTRATION],
-        monthly=MEMBERSHIP_FEES[KindModel.MONTHLY],
-    )
+async def get_fees(branch_id: int | None = Query(None), db: AsyncSession = Depends(get_db)):
+    """
+    Frais d'inscription et cotisation mensuelle d'une antenne, par devise (tarifs par défaut sans
+    antenne). Accessible: Public.
+    """
+    branch = None
+    if branch_id is not None:
+        branch = await db.get(Branch, branch_id)
+        if branch is None:
+            raise HTTPException(status_code=404, detail="Antenne introuvable")
+    fees = membership_fees(branch)
+    return MembershipFees(registration=fees[KindModel.REGISTRATION], monthly=fees[KindModel.MONTHLY])
 
 
 # ============================================
@@ -279,7 +291,7 @@ async def pay_by_card(
     await _check_can_pay(db, user, kind)
 
     currency = data.currency.value
-    amount = MEMBERSHIP_FEES[kind][currency]
+    amount = await _fee(db, user.branch_id, kind, currency)
     result = await provider.charge(
         amount=amount, currency=currency, token=data.payment_token,
         description=f"CEM — {KIND_LABELS[kind]} ({user.email})",
@@ -331,7 +343,7 @@ async def declare_mobile_money(
         user_id=user.id,
         branch_id=user.branch_id,
         kind=kind,
-        amount=MEMBERSHIP_FEES[kind]["MGA"],
+        amount=await _fee(db, user.branch_id, kind, "MGA"),
         currency="MGA",
         payment_method=MethodModel.MOBILE_MONEY,
         mobile_operator=data.operator.value,
@@ -361,7 +373,7 @@ async def declare_cash(
         user_id=user.id,
         branch_id=user.branch_id,
         kind=kind,
-        amount=MEMBERSHIP_FEES[kind][currency],
+        amount=await _fee(db, user.branch_id, kind, currency),
         currency=currency,
         payment_method=MethodModel.CASH,
         status=PaymentStatusModel.PENDING,
@@ -793,7 +805,7 @@ async def record_cash_payment(
         user_id=member.id,
         branch_id=member.branch_id,
         kind=kind,
-        amount=MEMBERSHIP_FEES[kind][currency],
+        amount=await _fee(db, member.branch_id, kind, currency),
         currency=currency,
         payment_method=MethodModel(data.method),
         transaction_reference=data.transaction_reference if data.method == "BANK_TRANSFER" else None,

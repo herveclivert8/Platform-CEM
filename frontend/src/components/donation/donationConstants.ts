@@ -15,13 +15,13 @@ export function operatorAccent(operator: MobileOperator): string {
   return OPERATOR_STYLES[operator].accent;
 }
 
-export type DonationMethod = "CARD" | "MOBILE_MONEY" | "BANK_TRANSFER";
+export type DonationMethod = "CARD" | "MOBILE_MONEY" | "BANK_TRANSFER" | "CASH";
 
-/** Mobile Money only works in ariary; cards and bank transfers work in any of the three currencies. */
+/** Mobile Money only works in ariary; cards, bank transfers and cash work in any of the three currencies. */
 export const METHODS_BY_CURRENCY: Record<Currency, DonationMethod[]> = {
-  MGA: ["MOBILE_MONEY", "CARD", "BANK_TRANSFER"],
-  EUR: ["CARD", "BANK_TRANSFER"],
-  USD: ["CARD", "BANK_TRANSFER"],
+  MGA: ["MOBILE_MONEY", "CARD", "BANK_TRANSFER", "CASH"],
+  EUR: ["CARD", "BANK_TRANSFER", "CASH"],
+  USD: ["CARD", "BANK_TRANSFER", "CASH"],
 };
 
 export const PRESET_AMOUNTS: Record<Currency, number[]> = {
@@ -33,9 +33,11 @@ export const POPULAR_INDEX = 1;
 // Approximate cost of one school book, per currency
 export const PRICE_PER_BOOK: Record<Currency, number> = { MGA: 10_000, EUR: 2, USD: 2 };
 
-// Same limits as the backend (CARD_CURRENCY_LIMITS, and the 100 Ar floor of Mobile Money declarations)
+// Same limits as the backend (CARD_CURRENCY_LIMITS, CASH_MINIMUMS, and the 100 Ar floor of Mobile Money declarations)
 const CARD_MINIMUMS: Record<Currency, number> = { MGA: 5_000, EUR: 1, USD: 1 };
+const CASH_MINIMUMS: Record<Currency, number> = { MGA: 100, EUR: 1, USD: 1 };
 export function minimumAmount(method: DonationMethod, currency: Currency): number {
-  return method === "MOBILE_MONEY" ? 100 : CARD_MINIMUMS[currency];
+  if (method === "MOBILE_MONEY") return 100;
+  return method === "CASH" ? CASH_MINIMUMS[currency] : CARD_MINIMUMS[currency];
 }
 

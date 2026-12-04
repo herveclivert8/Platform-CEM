@@ -542,3 +542,52 @@ async def test_italy_application(client, branch_ids, paris_admin, super_admin):
     updated = await client.patch(f"/opportunities/applications/{application['id']}", headers=super_admin, json={"status": "ACCEPTED"})
     assert updated.json()["status"] == "ACCEPTED"
     assert (await client.delete(f"/opportunities/applications/{application['id']}", headers=super_admin)).status_code == 204
+
+
+async def test_branch_fees_set_by_its_admin_apply_to_its_members(client, branch_ids, tana_admin, paris_admin, super_admin):
+    tana = branch_ids["Antananarivo"]
+    defaults = (await client.get("/members/fees", params={"branch_id": tana})).json()
+    try:
+        # L'admin de l'antenne change ses tarifs, pas ceux d'une autre antenne
+        changed = await client.put(
+            f"/branches/{tana}", headers=tana_admin, json={"registration_fee_mga": 30_000, "monthly_fee_eur": 2.5}
+        )
+        assert changed.status_code == 200, changed.text
+        assert (changed.json()["registration_fee_mga"], changed.json()["monthly_fee_eur"]) == (30_000, 2.5)
+        other = await client.put(f"/branches/{tana}", headers=paris_admin, json={"monthly_fee_mga": 1})
+        assert other.status_code == 403
+
+        # Montant nul, négatif, absent ou ariary à décimales : refusé
+        for invalid in ({"monthly_fee_mga": 0}, {"monthly_fee_usd": -3}, {"monthly_fee_eur": None}, {"registration_fee_mga": 100.5}):
+            response = await client.put(f"/branches/{tana}", headers=super_admin, json=invalid)
+            assert response.status_code == 422, invalid
+
+        fees = (await client.get("/members/fees", params={"branch_id": tana})).json()
+        assert fees["registration"]["MGA"] == 30_000
+        assert fees["monthly"]["EUR"] == 2.5
+        # Les autres antennes gardent leurs tarifs
+        paris = (await client.get("/members/fees", params={"branch_id": branch_ids["Paris"]})).json()
+        assert paris["registration"]["MGA"] == 50_000
+        assert (await client.get("/members/fees", params={"branch_id": 999_999})).status_code == 404
+
+        # Le paiement d'un membre de l'antenne suit son tarif
+        tokens = await _register(client, tana)
+        declared = await client.post(
+            "/members/me/payments/cash", headers=bearer(tokens["access_token"]), json={"kind": "REGISTRATION", "currency": "MGA"}
+        )
+        assert declared.status_code == 201, declared.text
+        assert declared.json()["payments"][0]["amount"] == 30_000
+
+        # Changement journalisé avec l'ancien montant
+        audit = await client.get(
+            "/super-admin/audit", headers=super_admin, params={"resource_type": "branch", "branch_id": tana, "page_size": 100}
+        )
+        entry = next(e for e in audit.json()["items"] if "registration_fee_mga" in (e.get("details") or {}).get("fees", {}))
+        assert entry["details"]["fees"]["registration_fee_mga"] == [defaults["registration"]["MGA"], 30_000]
+    finally:
+        restore = {
+            f"{kind}_fee_{currency.lower()}": amount
+            for kind in ("registration", "monthly")
+            for currency, amount in defaults[kind].items()
+        }
+        assert (await client.put(f"/branches/{tana}", headers=super_admin, json=restore)).status_code == 200

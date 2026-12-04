@@ -188,6 +188,18 @@ export interface CardDonationInput {
   paymentToken: string;
 }
 
+/** Cash the donor will hand over at a branch: confirmed by its admin once received. */
+export interface CashDonationInput {
+  branchId: number;
+  currency: Currency;
+  amount: number;
+  donorEmail: string;
+  donorName?: string;
+  donorPhone?: string;
+  /** Anti-spam trap field, always empty for a real donor */
+  website?: string;
+}
+
 export interface MobileMoneyDeclarationInput {
   branchId?: number;
   operator: MobileOperator;

@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { BookOpen, CreditCard, Landmark, Lock, Smartphone } from "lucide-react";
+import { Banknote, BookOpen, CreditCard, Landmark, Lock, Smartphone } from "lucide-react";
 import clsx from "clsx";
 import { Button } from "../ui/Button";
 import { CardBrandMark, OperatorMark } from "./donationUi";
@@ -17,6 +17,7 @@ const METHOD_LABELS: Record<DonationMethod, string> = {
   CARD: "donation.method_card",
   MOBILE_MONEY: "donation.method_mobile",
   BANK_TRANSFER: "donation.method_transfer",
+  CASH: "donation.method_cash",
 };
 
 interface AmountStepProps {
@@ -108,12 +109,14 @@ export function AmountStep({
                       <CreditCard className="h-4 w-4 text-slate-500" aria-hidden />
                     ) : m === "MOBILE_MONEY" ? (
                       <Smartphone className="h-4 w-4 text-slate-500" aria-hidden />
+                    ) : m === "CASH" ? (
+                      <Banknote className="h-4 w-4 text-slate-500" aria-hidden />
                     ) : (
                       <Landmark className="h-4 w-4 text-slate-500" aria-hidden />
                     )}
                     {t(METHOD_LABELS[m])}
                   </span>
-                  {m !== "BANK_TRANSFER" && (
+                  {(m === "CARD" || m === "MOBILE_MONEY") && (
                     <span className="flex items-center gap-1">
                       {m === "CARD" ? (
                         <>

@@ -23,6 +23,12 @@ export interface BranchInput {
   logo_url?: string | null;
   status?: BranchStatus;
   team_members?: TeamMemberInput[];
+  registration_fee_mga?: number;
+  registration_fee_eur?: number;
+  registration_fee_usd?: number;
+  monthly_fee_mga?: number;
+  monthly_fee_eur?: number;
+  monthly_fee_usd?: number;
 }
 
 export function useCreateBranch() {
@@ -46,6 +52,7 @@ export function useUpdateBranch(branchId: number | undefined) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["branches"] });
       queryClient.invalidateQueries({ queryKey: ["branch", branchId] });
+      queryClient.invalidateQueries({ queryKey: ["membership-fees"] });
     },
   });
 }

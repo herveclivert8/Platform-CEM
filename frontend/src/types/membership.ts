@@ -6,7 +6,7 @@ export type MembershipPaymentKind = "REGISTRATION" | "MONTHLY";
 export type MembershipPaymentMethod = "CARD" | "MOBILE_MONEY" | "CASH" | "BANK_TRANSFER";
 export type MembershipPaymentStatus = "PENDING" | "CONFIRMED" | "REJECTED";
 
-/** Simulated amounts set by the server, per payment kind then per currency. */
+/** Fees of a branch, per payment kind then per currency (set by its admin or the Super Admin). */
 export interface MembershipFees {
   REGISTRATION: Record<Currency, number>;
   MONTHLY: Record<Currency, number>;

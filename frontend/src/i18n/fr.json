@@ -244,7 +244,19 @@
     "currency_title": "Devise",
     "currency_MGA": "Ariary",
     "currency_EUR": "Euro",
-    "currency_USD": "Dollar US"
+    "currency_USD": "Dollar US",
+    "method_cash": "Espèces",
+    "method_cash_hint": "À remettre à une antenne, en Ar, € ou $",
+    "cash_where_title": "Remettez {{amount}} en espèces à l'antenne",
+    "cash_branch": "Antenne où vous remettrez l'argent",
+    "cash_branch_placeholder": "Choisissez une antenne",
+    "cash_no_details": "Les coordonnées de cette antenne ne sont pas encore renseignées : l'équipe vous contactera par email.",
+    "cash_how": "Annoncez votre don ici, puis remettez l'argent à l'antenne. Il sera confirmé, avec un email de remerciement, dès que l'équipe l'aura reçu.",
+    "cash_email_hint": "Pour vous confirmer la réception de votre don",
+    "cash_phone": "Téléphone",
+    "cash_submit": "Annoncer mon don",
+    "cash_error_too_many": "Plusieurs de vos dons sont déjà en attente de réception. Merci d'attendre leur validation avant d'en annoncer un nouveau.",
+    "cash_success_note": "Il vous reste à remettre {{amount}} en espèces à l'antenne {{branch}}. Vous recevrez un email de remerciement dès que l'équipe aura reçu votre don."
   },
   "footer": {
     "association": "Club Excellence Madagascar — Association loi 1901",
@@ -556,6 +568,12 @@
       "summary_placeholder": "Quelques phrases présentant cette antenne, son historique, son action locale…",
       "team": "Équipe"
     },
+    "branch_fees": {
+      "title": "Tarifs d'adhésion",
+      "hint": "Montants payés par les membres de cette antenne, dans chaque devise. Un changement s'applique aux prochains paiements ; ceux déjà enregistrés gardent leur montant.",
+      "REGISTRATION": "Frais d'inscription (une fois)",
+      "MONTHLY": "Cotisation mensuelle"
+    },
     "branch_edit": {
       "back": "Retour aux antennes",
       "address_search": "Rechercher une adresse (autocomplétion)",
@@ -713,6 +731,7 @@
       "date": "Date",
       "continue": "Continuer",
       "will_be_erased": "Le don de <strong>{{amount}}</strong>{{ref}} sera effacé. <danger>Cette action est irréversible.</danger>",
+      "confirmed_delete_warning": "Ce don est confirmé : il sera retiré des totaux du tableau de bord et de la page Transparence. À réserver aux dons de test et aux saisies erronées.",
       "deleting": "Suppression…",
       "delete_forever": "Oui, supprimer définitivement",
       "pi_title": "Coordonnées de paiement",
@@ -752,7 +771,14 @@
       "manual_intro_cash": "Pour des espèces remises en main propre. Le don est enregistré comme <strong>confirmé</strong> et compté dans les totaux ; si un email est renseigné, le donateur reçoit un remerciement.",
       "manual_intro_transfer": "Pour un virement arrivé sur le compte bancaire. Le don est enregistré comme <strong>confirmé</strong> et compté dans les totaux ; si un email est renseigné, le donateur reçoit un remerciement.",
       "transfer_reference": "Référence du virement (facultatif)",
-      "manual_intro_in_kind": "Pour du matériel reçu (livres, fournitures, équipement…). Le don est enregistré comme <strong>confirmé</strong>, sans montant : il n'entre pas dans les totaux en argent. Si un email est renseigné, le donateur reçoit un remerciement."
+      "manual_intro_in_kind": "Pour du matériel reçu (livres, fournitures, équipement…). Le don est enregistré comme <strong>confirmé</strong>, sans montant : il n'entre pas dans les totaux en argent. Si un email est renseigné, le donateur reçoit un remerciement.",
+      "cash_announced": "Espèces annoncées par le donateur",
+      "donor_phone": "Téléphone du donateur",
+      "cash_received": "Argent reçu",
+      "cash_not_received": "Non reçu",
+      "check_cash_received": "J'ai reçu les espèces de ce donateur, en main propre",
+      "check_cash_amount": "J'ai compté {{amount}}",
+      "reason_cash_not_brought": "Le donateur n'a pas apporté l'argent"
     },
     "home_page": {
       "title": "Page d'accueil & pied de page",

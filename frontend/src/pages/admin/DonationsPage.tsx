@@ -93,9 +93,11 @@ export function DonationsPage() {
 
   // Global donations (no branch) can only be handled by the Super Admin (enforced server-side too).
   const hasAccess = (d: Donation) => user?.role === "SUPER_ADMIN" || d.branchId !== null;
-  const canManage = (d: Donation) => hasAccess(d) && d.paymentMethod === "MOBILE_MONEY";
-  // Only never-validated donations can be deleted: a confirmed one is money actually received.
-  const canDelete = (d: Donation) => hasAccess(d) && d.status !== "CONFIRMED";
+  // Declared by the donor, to verify: Mobile Money (transaction to find) and announced cash (money to receive)
+  const canManage = (d: Donation) => hasAccess(d) && (d.paymentMethod === "MOBILE_MONEY" || d.paymentMethod === "CASH");
+  // A confirmed donation is money actually received: only the Super Admin may delete it (test
+  // donations, wrong entries), whatever its payment method. Enforced server-side too.
+  const canDelete = (d: Donation) => hasAccess(d) && (d.status !== "CONFIRMED" || user?.role === "SUPER_ADMIN");
 
   const counts: Record<Filter, number> = {
     PENDING: summary?.donations_pending ?? 0,

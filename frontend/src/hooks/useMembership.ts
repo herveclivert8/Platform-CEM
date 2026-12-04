@@ -23,13 +23,14 @@ import {
 import { useScopedBranchId } from "./useAdminScope";
 import { invalidateProjectQueries } from "./useAdminProjects";
 
-/** Registration fee and monthly fee in each currency (simulated amounts, set by the server). */
-export function useMembershipFees() {
+/** Registration fee and monthly fee of a branch in each currency (default fees without a branch). */
+export function useMembershipFees(branchId: number | null | undefined) {
   return useQuery<MembershipFees>({
-    queryKey: ["membership-fees"],
+    queryKey: ["membership-fees", branchId ?? null],
     queryFn: async () => {
       const { data } = await api.get<{ registration: Record<Currency, number>; monthly: Record<Currency, number> }>(
         "/members/fees",
+        { params: branchId ? { branch_id: branchId } : undefined },
       );
       return { REGISTRATION: data.registration, MONTHLY: data.monthly };
     },

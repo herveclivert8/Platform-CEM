@@ -37,10 +37,9 @@ class MembershipPaymentStatus(str, Enum):
 
 
 class MembershipFees(BaseModel):
-    """Montants par type de paiement puis par devise : {"REGISTRATION": {"MGA": 50000, ...}, ...}"""
-    registration: dict[str, int]
-    monthly: dict[str, int]
-    simulated: bool = True
+    """Tarifs d'une antenne par type de paiement puis par devise : {"registration": {"MGA": 50000, ...}, ...}"""
+    registration: dict[str, float]
+    monthly: dict[str, float]
 
 
 class CardMembershipPayment(BaseModel):

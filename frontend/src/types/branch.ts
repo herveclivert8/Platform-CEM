@@ -1,3 +1,5 @@
+import type { MembershipFees } from "./membership";
+
 export type BranchStatus = "active" | "inactive" | "pending";
 
 export const BRANCH_STATUS_LABELS: Record<BranchStatus, string> = {
@@ -36,6 +38,8 @@ export interface Branch {
   contactPhone: string | null;
   managerId: number | null;
   status: BranchStatus;
+  /** Registration fee and monthly fee of this branch, in each currency */
+  membershipFees: MembershipFees;
   publicationCount?: number;
   createdAt: string;
   /** Only populated by the single-branch fetch (GET /branches/:id), absent from the paginated list. */
@@ -74,6 +78,12 @@ export interface BranchDto {
   contact_phone: string | null;
   manager_id: number | null;
   status: BranchStatus;
+  registration_fee_mga: number;
+  registration_fee_eur: number;
+  registration_fee_usd: number;
+  monthly_fee_mga: number;
+  monthly_fee_eur: number;
+  monthly_fee_usd: number;
   publication_count?: number;
   created_at: string;
   manager?: BranchManagerDto | null;
@@ -97,6 +107,10 @@ export function mapBranch(dto: BranchDto): Branch {
     contactPhone: dto.contact_phone,
     managerId: dto.manager_id,
     status: dto.status,
+    membershipFees: {
+      REGISTRATION: { MGA: dto.registration_fee_mga, EUR: dto.registration_fee_eur, USD: dto.registration_fee_usd },
+      MONTHLY: { MGA: dto.monthly_fee_mga, EUR: dto.monthly_fee_eur, USD: dto.monthly_fee_usd },
+    },
     publicationCount: dto.publication_count,
     createdAt: dto.created_at,
     manager: dto.manager

@@ -106,6 +106,12 @@ export function DeleteDonationDialog({ donation, pending, onConfirm, onCancel }:
                 }}
               />
             </p>
+            {donation.status === "CONFIRMED" && (
+              <p className="mt-3 flex gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                {t("admin.donations.confirmed_delete_warning")}
+              </p>
+            )}
             <div className="mt-6 flex justify-end gap-2.5">
               <Button variant="ghost" onClick={onCancel} disabled={pending}>
                 {t("common.cancel")}

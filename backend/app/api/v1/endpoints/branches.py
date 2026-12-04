@@ -10,6 +10,7 @@ from sqlalchemy import select, func
 from app.api.deps import get_db, get_current_admin, get_optional_user
 from app.models import Branch, Publication, TeamMember, User
 from app.models.branch import BranchStatus
+from app.models.membership import FEE_FIELDS
 from app.models.user import UserRole
 from app.schemas.branch import (
     Branch as BranchSchema,
@@ -25,7 +26,7 @@ from app.services.geocoding import fill_missing_coordinates
 
 router = APIRouter(prefix="/branches", tags=["branches"])
 
-# Champs du profil qu'un admin d'antenne peut modifier ; le reste (nom, pays, position, statut...)
+# Champs du profil (et tarifs d'adhésion) qu'un admin d'antenne peut modifier ; le reste (nom, pays, position, statut...)
 # est réservé au Super Admin.
 BRANCH_ADMIN_EDITABLE_FIELDS = {
     "description",
@@ -36,6 +37,7 @@ BRANCH_ADMIN_EDITABLE_FIELDS = {
     "contact_phone",
     "physical_address",
     "team_members",
+    *FEE_FIELDS,
 }
 
 
@@ -232,6 +234,12 @@ async def update_branch(
     # Modifier
     previous_place = (branch.name, branch.country)
     update_data = data.model_dump(exclude_unset=True, exclude={"team_members"})
+    # Tarifs changés, gardés au journal d'audit avec l'ancien montant
+    fee_changes = {
+        field: [float(getattr(branch, field)), value]
+        for field, value in update_data.items()
+        if field in FEE_FIELDS and float(getattr(branch, field)) != value
+    }
     for key, value in update_data.items():
         setattr(branch, key, value)
 
@@ -250,7 +258,11 @@ async def update_branch(
 
     record_audit(
         db, user=user, action="update", resource_type="branch", resource_id=branch.id,
-        branch_id=branch.id, details={"name": branch.name, "fields": sorted(data.model_fields_set)},
+        branch_id=branch.id,
+        details={
+            "name": branch.name, "fields": sorted(data.model_fields_set),
+            **({"fees": fee_changes} if fee_changes else {}),
+        },
     )
     await db.commit()
     await db.refresh(branch)

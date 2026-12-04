@@ -3,6 +3,7 @@ import { api } from "../lib/api";
 import {
   mapDonationReceipt,
   type CardDonationInput,
+  type CashDonationInput,
   type DonationReceipt,
   type DonationReceiptDto,
   type MobileMoneyDeclarationInput,
@@ -40,6 +41,24 @@ export function useCardDonation() {
         donor_email: input.donorEmail,
         donor_name: input.donorName || null,
         payment_token: input.paymentToken,
+      });
+      return mapDonationReceipt(data);
+    },
+  });
+}
+
+/** Announces a cash donation the donor will hand over at a branch (pending until received). */
+export function useDeclareCashDonation() {
+  return useMutation<DonationReceipt, unknown, CashDonationInput>({
+    mutationFn: async (input) => {
+      const { data } = await api.post<DonationReceiptDto>("/donations/cash", {
+        branch_id: input.branchId,
+        currency: input.currency,
+        amount: input.amount,
+        donor_email: input.donorEmail,
+        donor_name: input.donorName || null,
+        donor_phone: input.donorPhone || null,
+        website: input.website || null,
       });
       return mapDonationReceipt(data);
     },

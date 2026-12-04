@@ -17,7 +17,7 @@ type ReceivedMethod = "CASH" | "BANK_TRANSFER";
 /** Records cash a member handed over at the branch counter, or a bank transfer received: confirmed right away. */
 export function CashPaymentDialog({ member, onClose }: { member: AdminMember | null; onClose: () => void }) {
   const { t } = useTranslation();
-  const { data: fees } = useMembershipFees();
+  const { data: fees } = useMembershipFees(member?.branchId);
   const record = useRecordCashPayment();
   const showError = useErrorToast();
   const showSuccess = useSuccessToast();

@@ -13,6 +13,7 @@ const inputClass =
   "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white";
 
 const REJECTION_REASON_KEYS = ["reason_not_found", "reason_other_number", "reason_not_received", "reason_duplicate"];
+const CASH_REJECTION_REASON_KEYS = ["reason_cash_not_brought", "reason_duplicate"];
 
 interface VerifyDonationDrawerProps {
   donation: Donation | null;
@@ -34,8 +35,10 @@ function VerifyForm({ donation, onDone }: { donation: Donation; onDone: (updated
   const { t } = useTranslation();
   const operatorLabel = donation.mobileOperator ? OPERATOR_LABELS[donation.mobileOperator] : t("admin.donations.method_mobile");
   const declared = donation.declaredAmount ?? donation.amount;
+  // Cash announced by the donor: no transaction to find, the admin confirms the money was handed over
+  const cash = donation.paymentMethod === "CASH";
 
-  const [checks, setChecks] = useState([false, false, false, false]);
+  const [checks, setChecks] = useState(() => (cash ? [false, false] : [false, false, false, false]));
   const [receivedAmount, setReceivedAmount] = useState(String(declared));
   const [reference, setReference] = useState(donation.transactionReference ?? "");
   const [mode, setMode] = useState<"confirm" | "reject">("confirm");
@@ -44,12 +47,17 @@ function VerifyForm({ donation, onDone }: { donation: Donation; onDone: (updated
   const confirm = useConfirmDonation();
   const reject = useRejectDonation();
 
-  const checklist = [
-    t("admin.donations.check_reference", { ref: donation.transactionReference ?? "", operator: operatorLabel }),
-    t("admin.donations.check_sender", { phone: formatMgPhone(donation.donorPhone) }),
-    t("admin.donations.check_amount", { amount: formatAmount(Number(receivedAmount) || 0, donation.currency) }),
-    t("admin.donations.check_date"),
-  ];
+  const checklist = cash
+    ? [
+        t("admin.donations.check_cash_received"),
+        t("admin.donations.check_cash_amount", { amount: formatAmount(Number(receivedAmount) || 0, donation.currency) }),
+      ]
+    : [
+        t("admin.donations.check_reference", { ref: donation.transactionReference ?? "", operator: operatorLabel }),
+        t("admin.donations.check_sender", { phone: formatMgPhone(donation.donorPhone) }),
+        t("admin.donations.check_amount", { amount: formatAmount(Number(receivedAmount) || 0, donation.currency) }),
+        t("admin.donations.check_date"),
+      ];
   const allChecked = checks.every(Boolean);
 
   const handleConfirm = async () => {
@@ -58,7 +66,7 @@ function VerifyForm({ donation, onDone }: { donation: Donation; onDone: (updated
       const updated = await confirm.mutateAsync({
         id: donation.id,
         amount: Number(receivedAmount) !== donation.amount ? Number(receivedAmount) : undefined,
-        transactionReference: reference !== donation.transactionReference ? reference : undefined,
+        transactionReference: !cash && reference !== donation.transactionReference ? reference : undefined,
       });
       onDone(updated);
     } catch (err) {
@@ -94,11 +102,18 @@ function VerifyForm({ donation, onDone }: { donation: Donation; onDone: (updated
           <p className="text-lg font-extrabold tabular-nums text-slate-900 dark:text-white">{formatAmount(declared, donation.currency)}</p>
         </div>
         <p className="px-4 pt-3 text-xs font-medium uppercase tracking-wide text-slate-400">
-          {t("admin.donations.find_in_history", { operator: operatorLabel })}
+          {cash ? t("admin.donations.cash_announced") : t("admin.donations.find_in_history", { operator: operatorLabel })}
         </p>
         <dl className="divide-y divide-slate-100 px-4 pb-1 text-sm dark:divide-slate-800">
-          <Row label={t("admin.donations.reference")} value={donation.transactionReference} mono copy />
-          <Row label={t("admin.donations.sender_number")} value={formatMgPhone(donation.donorPhone)} mono copy={donation.donorPhone ?? undefined} />
+          {!cash && <Row label={t("admin.donations.reference")} value={donation.transactionReference} mono copy />}
+          {(!cash || donation.donorPhone) && (
+            <Row
+              label={t(cash ? "admin.donations.donor_phone" : "admin.donations.sender_number")}
+              value={cash ? donation.donorPhone : formatMgPhone(donation.donorPhone)}
+              mono
+              copy={donation.donorPhone ?? undefined}
+            />
+          )}
           <Row label={t("admin.donations.declared_amount_label")} value={formatAmount(declared, donation.currency)} />
           <Row label={t("admin.donations.declared_on")} value={formatDateTime(donation.createdAt)} />
         </dl>
@@ -119,7 +134,9 @@ function VerifyForm({ donation, onDone }: { donation: Donation; onDone: (updated
               mode === m ? "bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white" : "text-slate-500 dark:text-slate-400",
             )}
           >
-            {m === "confirm" ? t("admin.donations.payment_found") : t("admin.donations.payment_not_found")}
+            {m === "confirm"
+              ? t(cash ? "admin.donations.cash_received" : "admin.donations.payment_found")
+              : t(cash ? "admin.donations.cash_not_received" : "admin.donations.payment_not_found")}
           </button>
         ))}
       </div>
@@ -149,21 +166,24 @@ function VerifyForm({ donation, onDone }: { donation: Donation; onDone: (updated
             ))}
           </fieldset>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className={clsx("grid gap-3", cash ? "grid-cols-1" : "grid-cols-2")}>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-slate-500 dark:text-slate-400">{t("admin.donations.received_amount")}</label>
               <input
                 type="number"
-                min={1}
+                min={donation.currency === "MGA" ? 1 : 0.01}
+                step={donation.currency === "MGA" ? 1 : 0.01}
                 value={receivedAmount}
                 onChange={(e) => setReceivedAmount(e.target.value)}
                 className={clsx(inputClass, "tabular-nums")}
               />
             </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-500 dark:text-slate-400">{t("admin.donations.reference_fix")}</label>
-              <input value={reference} onChange={(e) => setReference(e.target.value.toUpperCase())} className={clsx(inputClass, "font-mono")} />
-            </div>
+            {!cash && (
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-500 dark:text-slate-400">{t("admin.donations.reference_fix")}</label>
+                <input value={reference} onChange={(e) => setReference(e.target.value.toUpperCase())} className={clsx(inputClass, "font-mono")} />
+              </div>
+            )}
           </div>
 
           <p className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
@@ -178,7 +198,7 @@ function VerifyForm({ donation, onDone }: { donation: Donation; onDone: (updated
           <Button
             variant="secondary"
             className="w-full justify-center"
-            disabled={!allChecked || !Number(receivedAmount) || !reference.trim() || confirm.isPending}
+            disabled={!allChecked || !Number(receivedAmount) || (!cash && !reference.trim()) || confirm.isPending}
             onClick={handleConfirm}
             icon={<Check className="h-4 w-4" />}
           >
@@ -191,7 +211,7 @@ function VerifyForm({ donation, onDone }: { donation: Donation; onDone: (updated
           <div>
             <p className="mb-2 text-sm font-semibold text-slate-900 dark:text-white">{t("admin.donations.reject_reason")}</p>
             <div className="flex flex-wrap gap-2">
-              {REJECTION_REASON_KEYS.map((key) => t(`admin.donations.${key}`)).map((r) => (
+              {(cash ? CASH_REJECTION_REASON_KEYS : REJECTION_REASON_KEYS).map((key) => t(`admin.donations.${key}`)).map((r) => (
                 <button
                   key={r}
                   type="button"

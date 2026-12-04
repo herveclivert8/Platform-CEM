@@ -5,7 +5,9 @@ Trois modes de paiement (voir app/models/donation.py) :
 - carte bancaire : payée en ligne via le prestataire (app/services/payments.py), confirmée aussitôt ;
 - Mobile Money : payé hors du site puis déclaré par le donateur (numéro émetteur + référence
   reçue par SMS) ; un admin retrouve la transaction dans l'historique du compte et valide ou rejette.
-- virement bancaire : le RIB est affiché au donateur ; un admin enregistre le virement reçu.
+- virement bancaire : le RIB est affiché au donateur ; un admin enregistre le virement reçu ;
+- espèces : le donateur annonce son don et choisit l'antenne où il remettra l'argent ; l'admin de
+  cette antenne le confirme à la réception (ou l'enregistre lui-même, sans annonce).
 
 Un email de remerciement part à chaque confirmation (une seule fois par don).
 """
@@ -38,6 +40,7 @@ from app.models.user import UserRole
 from app.schemas.donation import (
     CardDonationCreate,
     CardOption,
+    CashDonationDeclaration,
     Donation as DonationSchema,
     DonationConfirm,
     DonationListResponse,
@@ -351,6 +354,59 @@ async def declare_mobile_money_donation(
     return DonationPublic.model_validate(donation)
 
 
+@router.post(
+    "/cash",
+    response_model=DonationPublic,
+    status_code=201,
+    dependencies=[Depends(rate_limit("donation_cash", limit=10, window=60 * 60))],
+)
+async def declare_cash_donation(
+    data: CashDonationDeclaration,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Annoncer un don en espèces à remettre à une antenne (statut "à vérifier") : l'admin de
+    l'antenne le confirme à la réception de l'argent. Accessible: Public.
+    """
+    if data.website:
+        # Champ piège rempli : robot
+        raise HTTPException(status_code=400, detail="Déclaration refusée.")
+
+    branch = await _get_open_branch_or_404(db, data.branch_id)
+
+    pending_count = await db.scalar(
+        select(func.count(Donation.id)).where(
+            Donation.status == DonationStatusModel.PENDING,
+            Donation.created_at >= datetime.now(timezone.utc) - PENDING_DECLARATIONS_WINDOW,
+            Donation.donor_email == data.donor_email,
+        )
+    )
+    if pending_count >= MAX_PENDING_DECLARATIONS:
+        raise HTTPException(
+            status_code=429,
+            detail="Plusieurs de vos dons sont déjà en attente de réception. "
+            "Merci d'attendre leur validation avant d'en annoncer un nouveau.",
+        )
+
+    donation = Donation(
+        branch_id=data.branch_id,
+        amount=data.amount,
+        declared_amount=data.amount,
+        currency=data.currency.value,
+        donor_email=data.donor_email,
+        donor_name=data.donor_name or None,
+        donor_phone=data.donor_phone,
+        payment_method=PaymentMethodModel.CASH,
+        status=DonationStatusModel.PENDING,
+    )
+    db.add(donation)
+    await db.commit()
+    await db.refresh(donation)
+
+    await _notify_admins(db, donation, branch, "Don en espèces annoncé", "À confirmer à la réception de l'argent.")
+    return DonationPublic.model_validate(donation)
+
+
 # ============================================
 # Admin
 # ============================================
@@ -565,15 +621,17 @@ async def delete_donation(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    Supprimer un don non validé (à vérifier ou rejeté). Un don confirmé correspond à de l'argent
-    réellement reçu : il ne peut pas être supprimé (le rouvrir d'abord en cas d'erreur).
+    Supprimer un don. Un admin d'antenne ne supprime que les dons non validés (à vérifier ou
+    rejetés) : un don confirmé correspond à de l'argent réellement reçu. Seul le Super Admin peut
+    supprimer un don confirmé, quel que soit son mode de paiement (dons de test, saisie erronée) ;
+    il disparaît alors des totaux. La suppression est inscrite au journal d'audit.
     """
     donation = await db.get(Donation, donation_id)
     if not donation:
         raise HTTPException(status_code=404, detail="Don introuvable")
     await _verify_can_manage(user, donation.branch_id)
-    if donation.status == DonationStatusModel.CONFIRMED:
-        raise HTTPException(status_code=400, detail="Un don confirmé ne peut pas être supprimé.")
+    if donation.status == DonationStatusModel.CONFIRMED and user.role != UserRole.SUPER_ADMIN:
+        raise HTTPException(status_code=400, detail="Seul le Super Admin peut supprimer un don confirmé.")
 
     _audit_donation(db, user, "delete", donation, status=donation.status.value, donor_email=donation.donor_email)
     await db.delete(donation)

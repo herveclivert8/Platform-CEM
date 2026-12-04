@@ -43,7 +43,6 @@ export function RegisterPage() {
   // ?antenne=<id> preselects the branch (link from a branch page)
   const [searchParams] = useSearchParams();
   const { data: branches } = useBranches();
-  const { data: fees } = useMembershipFees();
   const register = useRegister();
 
   const [lastName, setLastName] = useState("");
@@ -54,6 +53,8 @@ export function RegisterPage() {
   const [confirm, setConfirm] = useState("");
   const [branchId, setBranchId] = useState(searchParams.get("antenne") ?? "");
   const [mismatch, setMismatch] = useState(false);
+  // Fees of the chosen branch: each branch sets its own
+  const { data: fees } = useMembershipFees(branchId ? Number(branchId) : null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -3,6 +3,8 @@ import { Card } from "../../components/ui/Card";
 import { Button } from "../../components/ui/Button";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { BranchProfileFields } from "../../components/admin/BranchProfileFields";
+import { BranchFeesFields } from "../../components/admin/BranchFeesFields";
+import { draftToInput, feesToDraft, type FeesDraft } from "../../lib/branchFees";
 import { useAuthStore } from "../../store/authStore";
 import { useBranch } from "../../hooks/useBranches";
 import { useUpdateBranch, type TeamMemberInput } from "../../hooks/useAdminBranches";
@@ -25,7 +27,9 @@ export function MyBranchPage() {
   const [logoUrl, setLogoUrl] = useState("");
   const [teamMembers, setTeamMembers] = useState<TeamMemberInput[]>([]);
 
-  const values = { address, contactEmail, contactPhone, description, logoUrl, teamMembers };
+  const [fees, setFees] = useState<FeesDraft | null>(null);
+
+  const values = { address, contactEmail, contactPhone, description, logoUrl, teamMembers, fees };
   const { isDirty, markSaved } = useUnsavedChanges(values);
   const showSuccess = useSuccessToast();
 
@@ -38,7 +42,9 @@ export function MyBranchPage() {
         description: branch.description ?? "",
         logoUrl: branch.logoUrl ?? "",
         teamMembers: branch.teamMembers?.map((m) => ({ name: m.name, role: m.role, photo_url: m.photoUrl ?? undefined })) ?? [],
+        fees: feesToDraft(branch.membershipFees),
       });
+      setFees(feesToDraft(branch.membershipFees));
       setAddress(branch.address ?? "");
       setContactEmail(branch.contactEmail ?? "");
       setContactPhone(branch.contactPhone ?? "");
@@ -60,6 +66,7 @@ export function MyBranchPage() {
       description: description || null,
       logo_url: logoUrl || null,
       team_members: teamMembers.filter((m) => m.name.trim() && m.role.trim()),
+      ...(fees ? draftToInput(fees) : {}),
     });
     } catch {
       return; // erreur affichée sous le formulaire
@@ -115,6 +122,8 @@ export function MyBranchPage() {
               teamMembers={teamMembers}
               onTeamMembersChange={setTeamMembers}
             />
+
+            {fees && <BranchFeesFields value={fees} onChange={setFees} />}
 
             {updateBranch.isError && (
               <p role="alert" className="text-sm text-red-600 dark:text-red-400">

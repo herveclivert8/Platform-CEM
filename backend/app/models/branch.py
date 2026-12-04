@@ -43,6 +43,15 @@ class Branch(Base):
     logo_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     banner_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
 
+    # Tarifs d'adhésion de l'antenne, dans chaque devise (modifiables par son admin et le Super Admin).
+    # Valeurs par défaut : DEFAULT_MEMBERSHIP_FEES (app/models/membership.py)
+    registration_fee_mga: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, server_default="50000")
+    registration_fee_eur: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, server_default="10")
+    registration_fee_usd: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, server_default="12")
+    monthly_fee_mga: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, server_default="10000")
+    monthly_fee_eur: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, server_default="2")
+    monthly_fee_usd: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, server_default="3")
+
     # Responsable de l'antenne (Admin d'Antenne)
     manager_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True

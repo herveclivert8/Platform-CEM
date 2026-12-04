@@ -66,7 +66,7 @@ export function MemberSpacePage() {
   useCurrentUser();
   const user = useAuthStore((s) => s.user);
   const { data: membership, isLoading } = useMyMembership();
-  const { data: fees } = useMembershipFees();
+  const { data: fees } = useMembershipFees(user?.branchId);
   const { data: projects } = useMyProjects();
   const { data: branch, isLoading: branchLoading } = useBranch(user?.branchId ?? undefined);
   const [searchParams, setSearchParams] = useSearchParams();

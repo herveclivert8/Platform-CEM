@@ -6,6 +6,8 @@ import { Button } from "../../components/ui/Button";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { AddressAutocomplete, type GeoSelection } from "../../components/admin/AddressAutocomplete";
 import { BranchProfileFields } from "../../components/admin/BranchProfileFields";
+import { BranchFeesFields } from "../../components/admin/BranchFeesFields";
+import { draftToInput, feesToDraft, type FeesDraft } from "../../lib/branchFees";
 import { useBranch } from "../../hooks/useBranches";
 import { useUpdateBranch, type TeamMemberInput } from "../../hooks/useAdminBranches";
 import type { BranchStatus } from "../../types/branch";
@@ -32,7 +34,8 @@ export function BranchEditPage() {
   const [logoUrl, setLogoUrl] = useState("");
   const [teamMembers, setTeamMembers] = useState<TeamMemberInput[]>([]);
   const [status, setStatus] = useState<BranchStatus>("active");
-  const values = { name, country, address, coords, contactEmail, contactPhone, description, logoUrl, teamMembers, status };
+  const [fees, setFees] = useState<FeesDraft | null>(null);
+  const values = { name, country, address, coords, contactEmail, contactPhone, description, logoUrl, teamMembers, status, fees };
   const { isDirty, markSaved } = useUnsavedChanges(values);
   const showSuccess = useSuccessToast();
 
@@ -49,6 +52,7 @@ export function BranchEditPage() {
         logoUrl: branch.logoUrl ?? "",
         teamMembers: branch.teamMembers?.map((m) => ({ name: m.name, role: m.role, photo_url: m.photoUrl ?? undefined })) ?? [],
         status: branch.status,
+        fees: feesToDraft(branch.membershipFees),
       };
       markSaved(loaded);
       setName(branch.cityName);
@@ -60,6 +64,7 @@ export function BranchEditPage() {
       setDescription(branch.description ?? "");
       setLogoUrl(branch.logoUrl ?? "");
       setStatus(branch.status);
+      setFees(loaded.fees);
       setTeamMembers(
         branch.teamMembers?.map((m) => ({ name: m.name, role: m.role, photo_url: m.photoUrl ?? undefined })) ?? [],
       );
@@ -88,6 +93,7 @@ export function BranchEditPage() {
       description: description || null,
       logo_url: logoUrl || null,
       team_members: teamMembers.filter((m) => m.name.trim() && m.role.trim()),
+      ...(fees ? draftToInput(fees) : {}),
     });
     } catch {
       return; // erreur affichée sous le formulaire
@@ -174,6 +180,8 @@ export function BranchEditPage() {
               teamMembers={teamMembers}
               onTeamMembersChange={setTeamMembers}
             />
+
+            {fees && <BranchFeesFields value={fees} onChange={setFees} />}
 
             {updateBranch.isError && (
               <p role="alert" className="text-sm text-red-600 dark:text-red-400">

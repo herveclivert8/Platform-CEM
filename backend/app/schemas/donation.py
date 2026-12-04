@@ -157,6 +157,35 @@ class CardDonationCreate(BaseModel):
         return self
 
 
+# Espèces annoncées en ligne : pas de prestataire, donc juste un plancher raisonnable
+CASH_MINIMUMS: dict[CardCurrency, float] = {CardCurrency.MGA: 100, CardCurrency.EUR: 1, CardCurrency.USD: 1}
+
+
+class CashDonationDeclaration(BaseModel):
+    """
+    Don en espèces annoncé par le donateur, qui remettra l'argent à une antenne : le don reste
+    "à vérifier" jusqu'à ce que l'admin de cette antenne confirme l'avoir reçu.
+    """
+    branch_id: int
+    currency: CardCurrency = CardCurrency.MGA
+    amount: float = Field(..., gt=0, le=1_000_000_000)
+    donor_email: EmailStr
+    donor_name: Optional[str] = Field(None, max_length=255)
+    donor_phone: Optional[str] = Field(None, max_length=30)
+    # Champ piège anti-robots : invisible pour un humain, donc toujours vide pour un vrai donateur
+    website: Optional[str] = Field(None, max_length=255)
+
+    @model_validator(mode="after")
+    def check_amount_for_currency(self) -> "CashDonationDeclaration":
+        minimum = CASH_MINIMUMS[self.currency]
+        if self.amount < minimum:
+            raise ValueError(f"Montant minimum : {minimum:g} {self.currency.value}")
+        if self.currency == CardCurrency.MGA and self.amount != int(self.amount):
+            raise ValueError("Un montant en ariary doit être un nombre entier")
+        self.donor_phone = (self.donor_phone or "").strip() or None
+        return self
+
+
 class DonationConfirm(BaseModel):
     """Corrections éventuelles avant validation (montant réellement reçu, référence mal saisie)."""
     amount: Optional[float] = Field(None, gt=0, le=1_000_000_000)

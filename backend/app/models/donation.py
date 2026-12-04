@@ -1,6 +1,6 @@
 """
 Modèle Donation
-Don, éventuellement fléché vers une antenne. Deux modes de paiement :
+Don, éventuellement fléché vers une antenne. Modes de paiement :
 
 - CARD : payé en ligne via le prestataire de carte (app/services/payments.py) ; le don n'est
   créé qu'une fois le paiement accepté, donc directement CONFIRMED.
@@ -8,7 +8,11 @@ Don, éventuellement fléché vers une antenne. Deux modes de paiement :
   son paiement (numéro émetteur + référence reçue par SMS) ; le don est PENDING jusqu'à ce qu'un
   admin retrouve la transaction dans l'historique du compte et le confirme (ou le rejette).
 
-Enregistrés par un admin, confirmés d'office : CASH (espèces), IN_KIND (matériel) et BANK_TRANSFER
+- CASH : espèces. Soit annoncées en ligne par le donateur, qui choisit l'antenne où il les remettra
+  (PENDING jusqu'à ce que l'admin de l'antenne confirme les avoir reçues), soit enregistrées
+  directement par un admin à la réception (confirmées d'office).
+
+Enregistrés par un admin, confirmés d'office : IN_KIND (matériel) et BANK_TRANSFER
 (virement reçu sur le compte bancaire affiché aux donateurs ; les plus anciens dons par virement
 datent d'avant la carte et Mobile Money).
 """
@@ -31,9 +35,8 @@ class DonationStatus(str, enum.Enum):
 class PaymentMethod(str, enum.Enum):
     CARD = "CARD"
     MOBILE_MONEY = "MOBILE_MONEY"
-    # Enregistrés par un admin uniquement
-    BANK_TRANSFER = "BANK_TRANSFER"  # Virement reçu sur le compte bancaire
-    CASH = "CASH"  # Espèces
+    BANK_TRANSFER = "BANK_TRANSFER"  # Virement reçu sur le compte bancaire, enregistré par un admin
+    CASH = "CASH"  # Espèces : annoncées par le donateur ou enregistrées par un admin
     IN_KIND = "IN_KIND"  # Don matériel : pas de montant (amount = 0), voir in_kind_description
 
 

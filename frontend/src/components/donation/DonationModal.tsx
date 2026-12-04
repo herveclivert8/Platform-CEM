@@ -8,6 +8,7 @@ import { METHODS_BY_CURRENCY, PRESET_AMOUNTS, type DonationMethod } from "./dona
 import { CardPaymentStep } from "./CardPaymentStep";
 import { MobileMoneyStep } from "./MobileMoneyStep";
 import { BankTransferStep } from "./BankTransferStep";
+import { CashStep } from "./CashStep";
 import { DonationSuccess } from "./DonationSuccess";
 import { Spinner } from "./donationUi";
 import { usePaymentOptions } from "../../hooks/useDonations";
@@ -29,6 +30,8 @@ function availableMethods(options: PaymentOptions | undefined): DonationMethod[]
   if (options.card.enabled) methods.push("CARD");
   if (options.mobileMoney.accounts.length > 0) methods.push("MOBILE_MONEY");
   if (options.bankTransfer) methods.push("BANK_TRANSFER");
+  // Handed over at a branch: always possible
+  methods.push("CASH");
   return methods;
 }
 
@@ -43,6 +46,8 @@ export function DonationModal() {
   const [customAmount, setCustomAmount] = useState("");
   const [receipt, setReceipt] = useState<DonationReceipt | null>(null);
   const [receiptEmail, setReceiptEmail] = useState<string | undefined>(undefined);
+  // Cash donation to the association: the branch the donor chose to bring the money to
+  const [cashBranchName, setCashBranchName] = useState<string | undefined>(undefined);
 
   const enabledMethods = availableMethods(options);
   // Only offer a currency if at least one of its payment methods is enabled
@@ -68,6 +73,7 @@ export function DonationModal() {
       setCustomAmount("");
       setReceipt(null);
       setReceiptEmail(undefined);
+      setCashBranchName(undefined);
     }, 300);
     return () => clearTimeout(timeout);
   }, [open]);
@@ -257,8 +263,25 @@ export function DonationModal() {
             <BankTransferStep account={options.bankTransfer} amount={amount} currency={selectedCurrency} onClose={onClose} />
           )}
 
+          {step === "payment" && selectedMethod === "CASH" && (
+            <CashStep
+              amount={amount}
+              currency={selectedCurrency}
+              branchId={branchId}
+              onSuccess={(r, chosenBranch) => {
+                setCashBranchName(chosenBranch || undefined);
+                handleSuccess(r);
+              }}
+            />
+          )}
+
           {step === "success" && receipt && (
-            <DonationSuccess receipt={receipt} branchName={branchName} emailSentTo={receiptEmail} onClose={onClose} />
+            <DonationSuccess
+              receipt={receipt}
+              branchName={branchName ?? cashBranchName}
+              emailSentTo={receiptEmail}
+              onClose={onClose}
+            />
           )}
         </div>
       </div>

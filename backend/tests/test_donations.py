@@ -105,7 +105,59 @@ async def test_confirmed_donation_cannot_be_erased_by_branch_admin(client, tana_
     assert (await client.post(f"/donations/{donation_id}/reopen", headers=super_admin)).status_code == 200
 
 
+async def test_super_admin_deletes_confirmed_donations(client, tana_admin, super_admin, branch_ids):
+    # Don Mobile Money confirmé par l'antenne : supprimable par le Super Admin seulement
+    donation_id = await _pending_donation(client, branch_ids["Antananarivo"])
+    await client.post(f"/donations/{donation_id}/confirm", headers=tana_admin, json={})
+    assert (await client.delete(f"/donations/{donation_id}", headers=tana_admin)).status_code == 400
+    assert (await client.delete(f"/donations/{donation_id}", headers=super_admin)).status_code == 204
+    assert (await client.delete(f"/donations/{donation_id}", headers=super_admin)).status_code == 404
+
+    # Don par carte (confirmé d'office, impossible à rouvrir) : supprimable lui aussi
+    card = await client.post("/donations/card", json={"amount": 25, "donor_email": "test@example.com", "payment_token": "sim_tok_success"})
+    assert card.status_code == 201, card.text
+    assert (await client.delete(f"/donations/{card.json()['id']}", headers=super_admin)).status_code == 204
+
+    # La suppression est tracée dans le journal d'audit
+    logs = await client.get(
+        "/super-admin/audit", headers=super_admin, params={"resource_type": "donation", "action": "delete", "page_size": 100}
+    )
+    assert logs.status_code == 200, logs.text
+    ids = {item["resource_id"] for item in logs.json()["items"]}
+    assert {donation_id, card.json()["id"]} <= ids
+
+
 async def test_branch_admin_sees_only_own_donations(client, tana_admin, branch_ids):
     response = await client.get("/donations", headers=tana_admin, params={"page_size": 100})
     assert response.status_code == 200
     assert {d["branch_id"] for d in response.json()["items"]} <= {branch_ids["Antananarivo"]}
+
+
+async def test_cash_donation_announced_then_confirmed_by_branch_admin(client, tana_admin, paris_admin, branch_ids):
+    tana = branch_ids["Antananarivo"]
+    email = f"especes-{uuid.uuid4().hex[:8]}@example.com"
+    announce = {"branch_id": tana, "currency": "EUR", "amount": 20, "donor_email": email, "donor_name": "Rasoa", "donor_phone": "034 11 222 33"}
+
+    # Antenne obligatoire (c'est là que l'argent est remis), montant cohérent, pas de robot
+    assert (await client.post("/donations/cash", json={**announce, "branch_id": None})).status_code == 422
+    assert (await client.post("/donations/cash", json={**announce, "currency": "MGA", "amount": 50})).status_code == 422
+    assert (await client.post("/donations/cash", json={**announce, "currency": "MGA", "amount": 1500.5})).status_code == 422
+    assert (await client.post("/donations/cash", json={**announce, "website": "http://spam.example"})).status_code == 400
+
+    response = await client.post("/donations/cash", json=announce)
+    assert response.status_code == 201, response.text
+    donation = response.json()
+    assert (donation["payment_method"], donation["status"], donation["currency"], donation["amount"]) == ("CASH", "PENDING", "EUR", 20)
+
+    # Seul l'admin de l'antenne choisie (ou le Super Admin) confirme la réception
+    assert (await client.post(f"/donations/{donation['id']}/confirm", headers=paris_admin, json={})).status_code == 403
+    confirmed = await client.post(f"/donations/{donation['id']}/confirm", headers=tana_admin, json={"amount": 25})
+    assert confirmed.status_code == 200, confirmed.text
+    assert (confirmed.json()["status"], confirmed.json()["amount"], confirmed.json()["declared_amount"]) == ("CONFIRMED", 25, 20)
+
+
+async def test_cash_donation_pending_cap_per_email(client, branch_ids):
+    announce = {"branch_id": branch_ids["Antananarivo"], "amount": 10_000, "donor_email": f"cap-{uuid.uuid4().hex[:8]}@example.com"}
+    for _ in range(3):
+        assert (await client.post("/donations/cash", json=announce)).status_code == 201
+    assert (await client.post("/donations/cash", json=announce)).status_code == 429

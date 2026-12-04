@@ -244,7 +244,19 @@
     "currency_title": "Currency",
     "currency_MGA": "Ariary",
     "currency_EUR": "Euro",
-    "currency_USD": "US Dollar"
+    "currency_USD": "US Dollar",
+    "method_cash": "Cash",
+    "method_cash_hint": "Handed over at a branch, in Ar, € or $",
+    "cash_where_title": "Hand over {{amount}} in cash at the branch",
+    "cash_branch": "Branch where you will bring the money",
+    "cash_branch_placeholder": "Choose a branch",
+    "cash_no_details": "This branch's contact details are not available yet: the team will contact you by email.",
+    "cash_how": "Announce your donation here, then hand the money over at the branch. It will be confirmed, with a thank-you email, as soon as the team has received it.",
+    "cash_email_hint": "To confirm we received your donation",
+    "cash_phone": "Phone",
+    "cash_submit": "Announce my donation",
+    "cash_error_too_many": "Several of your donations are already waiting to be received. Please wait until they are confirmed before announcing a new one.",
+    "cash_success_note": "Please hand over {{amount}} in cash at the {{branch}} branch. You will receive a thank-you email as soon as the team has received your donation."
   },
   "footer": {
     "association": "Club Excellence Madagascar — French non-profit (loi 1901)",
@@ -556,6 +568,12 @@
       "summary_placeholder": "A few sentences about this branch, its history and local work…",
       "team": "Team"
     },
+    "branch_fees": {
+      "title": "Membership fees",
+      "hint": "Amounts paid by this branch's members, in each currency. A change applies to the next payments; payments already recorded keep their amount.",
+      "REGISTRATION": "Registration fee (one-time)",
+      "MONTHLY": "Monthly fee"
+    },
     "branch_edit": {
       "back": "Back to branches",
       "address_search": "Search an address (autocomplete)",
@@ -713,6 +731,7 @@
       "date": "Date",
       "continue": "Continue",
       "will_be_erased": "The <strong>{{amount}}</strong> donation{{ref}} will be erased. <danger>This cannot be undone.</danger>",
+      "confirmed_delete_warning": "This donation is confirmed: it will be removed from the dashboard and Transparency page totals. Use only for test donations and wrong entries.",
       "deleting": "Deleting…",
       "delete_forever": "Yes, delete permanently",
       "pi_title": "Payment details",
@@ -752,7 +771,14 @@
       "manual_intro_cash": "For cash handed over in person. The donation is recorded as <strong>confirmed</strong> and counted in the totals; if an email is given, the donor receives a thank-you.",
       "manual_intro_transfer": "For a transfer received on the bank account. The donation is recorded as <strong>confirmed</strong> and counted in the totals; if an email is given, the donor receives a thank-you.",
       "transfer_reference": "Transfer reference (optional)",
-      "manual_intro_in_kind": "For material received (books, supplies, equipment…). The donation is recorded as <strong>confirmed</strong>, without an amount: it is not counted in the money totals. If an email is given, the donor receives a thank-you."
+      "manual_intro_in_kind": "For material received (books, supplies, equipment…). The donation is recorded as <strong>confirmed</strong>, without an amount: it is not counted in the money totals. If an email is given, the donor receives a thank-you.",
+      "cash_announced": "Cash announced by the donor",
+      "donor_phone": "Donor's phone",
+      "cash_received": "Money received",
+      "cash_not_received": "Not received",
+      "check_cash_received": "I received this donor's cash, in person",
+      "check_cash_amount": "I counted {{amount}}",
+      "reason_cash_not_brought": "The donor did not bring the money"
     },
     "home_page": {
       "title": "Home page & footer",

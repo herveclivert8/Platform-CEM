@@ -43,10 +43,25 @@ export function DonationSuccess({ receipt, branchName, emailSentTo, onClose }: D
         <div className="flex justify-between px-4 py-2.5">
           <dt className="text-slate-500 dark:text-slate-400">{t("donation.payment_method")}</dt>
           <dd className="font-semibold text-slate-900 dark:text-white">
-            {t(receipt.paymentMethod === "CARD" ? "donation.method_card" : "donation.method_mobile")}
+            {t(
+              receipt.paymentMethod === "CARD"
+                ? "donation.method_card"
+                : receipt.paymentMethod === "CASH"
+                  ? "donation.method_cash"
+                  : "donation.method_mobile",
+            )}
           </dd>
         </div>
       </dl>
+
+      {receipt.paymentMethod === "CASH" && (
+        <p className="mt-4 rounded-xl bg-orange-50 px-4 py-3 text-left text-sm text-orange-900 dark:bg-orange-500/10 dark:text-orange-200">
+          {t("donation.cash_success_note", {
+            amount: formatAmount(receipt.amount, receipt.currency),
+            branch: branchName ?? "",
+          })}
+        </p>
+      )}
 
       {emailSentTo && (
         <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">{t("donation.receipt_email", { email: emailSentTo })}</p>

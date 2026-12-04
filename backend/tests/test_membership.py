@@ -257,7 +257,10 @@ async def test_admin_records_cash_received_at_the_counter(client, branch_ids, ta
     assert (registration.json()["status"], registration.json()["amount"]) == ("CONFIRMED", 10)
     assert (await client.post(url, headers=tana_admin, json={"kind": "REGISTRATION", "currency": "MGA"})).status_code == 409
 
-    assert (await client.post(f"/members/admin/{member_id}/approve", headers=tana_admin)).status_code == 204
+    # Frais reçus au guichet : adhésion validée d'office, plus rien à « Valider »
+    me = (await client.get("/members/me", headers=bearer(tokens["access_token"]))).json()
+    assert (me["membership_status"], me["has_access"]) == ("ACTIVE", True)
+    assert (await client.post(f"/members/admin/{member_id}/approve", headers=tana_admin)).status_code == 400
     monthly = await client.post(url, headers=tana_admin, json={"kind": "MONTHLY", "currency": "MGA"})
     assert monthly.status_code == 201
     assert monthly.json()["period_end"] is not None
@@ -591,3 +594,37 @@ async def test_branch_fees_set_by_its_admin_apply_to_its_members(client, branch_
             for currency, amount in defaults[kind].items()
         }
         assert (await client.put(f"/branches/{tana}", headers=super_admin, json=restore)).status_code == 200
+
+
+async def test_confirming_declared_registration_fee_activates_membership(client, branch_ids, tana_admin):
+    tokens = await _register(client, branch_ids["Antananarivo"])
+    headers = bearer(tokens["access_token"])
+    member_id = tokens["user"]["id"]
+    declared = await client.post("/members/me/payments/cash", headers=headers, json={"kind": "REGISTRATION", "currency": "MGA"})
+    assert declared.status_code == 201, declared.text
+    assert (await client.get("/members/me", headers=headers)).json()["membership_status"] == "PENDING"
+
+    pending = await client.get("/members/admin/payments", headers=tana_admin, params={"status": "PENDING", "member_id": member_id})
+    [payment] = pending.json()["items"]
+    confirmed = await client.post(f"/members/admin/payments/{payment['id']}/confirm", headers=tana_admin)
+    assert confirmed.status_code == 200, confirmed.text
+
+    # Argent reçu : membre actif aussitôt, avec son numéro d'adhérent et son premier mois couvert
+    me = (await client.get("/members/me", headers=headers)).json()
+    assert (me["membership_status"], me["has_access"]) == ("ACTIVE", True)
+    assert me["member_number"]
+    today = datetime.now(timezone.utc).date()
+    assert date.fromisoformat(me["paid_until"]) == next_due_after(today)
+
+
+async def test_rejected_membership_stays_rejected_when_registration_fee_is_confirmed(client, branch_ids, tana_admin):
+    tokens = await _register(client, branch_ids["Antananarivo"])
+    headers = bearer(tokens["access_token"])
+    member_id = tokens["user"]["id"]
+    await client.post("/members/me/payments/cash", headers=headers, json={"kind": "REGISTRATION", "currency": "MGA"})
+    await client.post(f"/members/admin/{member_id}/reject", headers=tana_admin, json={"reason": "Dossier incomplet"})
+
+    pending = await client.get("/members/admin/payments", headers=tana_admin, params={"status": "PENDING", "member_id": member_id})
+    [payment] = pending.json()["items"]
+    assert (await client.post(f"/members/admin/payments/{payment['id']}/confirm", headers=tana_admin)).status_code == 200
+    assert (await client.get("/members/me", headers=headers)).json()["membership_status"] == "REJECTED"

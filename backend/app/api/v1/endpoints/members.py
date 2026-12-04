@@ -3,8 +3,10 @@ Endpoints de l'adhésion des membres.
 
 Parcours d'un membre (inscrit via /auth/register, adhésion PENDING) :
 1. il paie ses frais d'inscription (carte, Mobile Money ou espèces) ;
-2. l'admin de son antenne ou le Super Admin confirme le paiement puis valide l'adhésion (ACTIVE) :
-   les frais d'inscription valent cotisation jusqu'à la prochaine échéance (le 30) ;
+2. l'admin de son antenne ou le Super Admin confirme le paiement (Mobile Money, espèces, virement
+   reçu) : l'adhésion est validée d'office (ACTIVE). Payés par carte (sans admin), les frais
+   attendent que l'admin valide l'adhésion (« Valider »). Les frais d'inscription valent
+   cotisation jusqu'à la prochaine échéance (le 30) ;
 3. la cotisation se renouvelle le 30 de chaque mois : chaque cotisation confirmée couvre jusqu'à
    l'échéance suivante (User.paid_until). Non payée à l'échéance, le membre est désactivé
    automatiquement (SUSPENDED, voir app/services/membership.py) ; il est réactivé dès que sa cotisation
@@ -686,6 +688,40 @@ async def list_members(
     )
 
 
+async def _activate_membership(
+    db: AsyncSession, member: User, registration: MembershipPayment, admin: User, *, automatic: bool = False
+) -> None:
+    """
+    Valider l'adhésion (ACTIVE) : à la main (« Valider »), ou d'office quand un admin confirme les
+    frais d'inscription (automatic=True). Les frais valent cotisation du premier mois.
+    """
+    member.membership_status = MembershipStatusModel.ACTIVE
+    # Numéro d'adhérent (ex. PARI0045) attribué à la première validation, conservé ensuite
+    branch = await db.get(Branch, member.branch_id) if member.branch_id else None
+    if branch:
+        await assign_member_number(db, member, branch.name)
+    # Les frais d'inscription valent cotisation du premier mois, à partir de la validation (une seule
+    # fois : une adhésion refusée puis validée à nouveau ne redonne pas de mois gratuit)
+    if registration.period_start is None:
+        _extend_access(member, registration)
+    record_audit(
+        db, user=admin, action="confirm", resource_type="member", resource_id=member.id,
+        branch_id=member.branch_id,
+        details={"name": member.full_name, **({"automatic": True} if automatic else {})},
+    )
+
+
+async def _activate_if_registration(db: AsyncSession, member: User, payment: MembershipPayment, admin: User) -> bool:
+    """
+    Frais d'inscription confirmés par un admin (argent reçu) : l'adhésion en attente est validée
+    d'office, sans second clic sur « Valider ». Une adhésion refusée le reste. Renvoie True si validée.
+    """
+    if payment.kind != KindModel.REGISTRATION or member.membership_status != MembershipStatusModel.PENDING:
+        return False
+    await _activate_membership(db, member, payment, admin, automatic=True)
+    return True
+
+
 @router.post("/admin/{member_id}/approve", status_code=204)
 async def approve_member(member_id: int, user: User = Depends(get_current_admin), db: AsyncSession = Depends(get_db)):
     """
@@ -709,18 +745,7 @@ async def approve_member(member_id: int, user: User = Depends(get_current_admin)
     if not registration:
         raise HTTPException(status_code=400, detail="Les frais d'inscription de ce membre n'ont pas encore été confirmés.")
 
-    member.membership_status = MembershipStatusModel.ACTIVE
-    # Numéro d'adhérent (ex. PARI0045) attribué à la première validation, conservé ensuite
-    if member.branch:
-        await assign_member_number(db, member, member.branch.name)
-    # Les frais d'inscription valent cotisation du premier mois, à partir de la validation (une seule
-    # fois : une adhésion refusée puis validée à nouveau ne redonne pas de mois gratuit)
-    if registration.period_start is None:
-        _extend_access(member, registration)
-    record_audit(
-        db, user=user, action="confirm", resource_type="member", resource_id=member.id,
-        branch_id=member.branch_id, details={"name": member.full_name},
-    )
+    await _activate_membership(db, member, registration, user)
     await db.commit()
 
 
@@ -816,12 +841,14 @@ async def record_cash_payment(
     reactivated = kind == KindModel.MONTHLY and _extend_access(member, payment)
     db.add(payment)
     await db.flush()
+    activated = await _activate_if_registration(db, member, payment, user)
     record_audit(
         db, user=user, action="create", resource_type="membership_payment", resource_id=payment.id,
         branch_id=member.branch_id,
         details={
             "member": member.full_name, "amount": _format_amount(float(payment.amount), currency), "method": data.method.lower(),
             **({"reactivated": True} if reactivated else {}),
+            **({"activated": True} if activated else {}),
         },
     )
     await db.commit()
@@ -886,18 +913,23 @@ async def _get_pending_payment(db: AsyncSession, user: User, payment_id: int) ->
 
 @router.post("/admin/payments/{payment_id}/confirm", response_model=MembershipPaymentSchema)
 async def confirm_payment(payment_id: int, user: User = Depends(get_current_admin), db: AsyncSession = Depends(get_db)):
-    """Confirmer un paiement Mobile Money ou espèces après réception de l'argent."""
+    """
+    Confirmer un paiement Mobile Money ou espèces après réception de l'argent. Des frais
+    d'inscription confirmés valident l'adhésion d'office ; une cotisation réactive un compte désactivé.
+    """
     payment = await _get_pending_payment(db, user, payment_id)
     payment.status = PaymentStatusModel.CONFIRMED
     payment.reviewed_by_id = user.id
     payment.reviewed_at = datetime.now(timezone.utc)
     reactivated = payment.kind == KindModel.MONTHLY and _extend_access(payment.user, payment)
+    activated = await _activate_if_registration(db, payment.user, payment, user)
     record_audit(
         db, user=user, action="confirm", resource_type="membership_payment", resource_id=payment.id,
         branch_id=payment.branch_id,
         details={
             "member": payment.user.full_name, "amount": _format_amount(float(payment.amount), payment.currency),
             **({"reactivated": True} if reactivated else {}),
+            **({"activated": True} if activated else {}),
         },
     )
     await db.commit()
